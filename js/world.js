@@ -1,7 +1,7 @@
 // 3D 무대: 물건 놓기·고르기·움직이기, 플레이, 사진
 import * as T from 'three';
 import {OrbitControls} from '../vendor/controls/OrbitControls.js';
-import {makeBody,paint,BY} from './assets.js';import {applyFx} from './fx.js';import {buildPlace,buildWeather} from './places.js';import {textTex} from './props.js';import {jet,breath} from './effects.js';
+import {makeBody,paint,BY} from './assets.js';import {applyFx} from './fx.js';import {buildPlace,buildWeather} from './places.js';import {textTex} from './props.js';import {jet,breath} from './effects.js';import {lie} from './lie.js';
 const V=(x,y,z)=>new T.Vector3(x,y,z),cl=T.MathUtils.clamp,STAND={pedestal:1,glass:.88,table:.9},SPEED={drive:3,drivefast:6,run:4,walk:1.5,swimfast:3.4,swim:1.8,flyfast:4.5,spray:2.6,fly:3,flyfire:3};
 export class World{
   constructor(canvas,ev={}){
@@ -43,11 +43,11 @@ export class World{
   setQ(q){this.q=cl(q,0,4);this.light();try{localStorage.setItem('wm-q',this.q);}catch{}}
   // 그림자를 끈 컴퓨터에서 물건이 떠 보이지 않게 하는 동그란 그림자
   blob(i){if(!World.bm){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,4,32,32,32);r.addColorStop(0,'rgba(14,20,16,.55)');r.addColorStop(1,'rgba(14,20,16,0)');g.fillStyle=r;g.fillRect(0,0,64,64);World.bg=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);World.bm=new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});}
-    const m=i.blob=new T.Mesh(World.bg,World.bm);m.raycast=()=>{};m.scale.set(i.item.z[0]*1.25+.2,1,i.item.z[2]*1.25+.2);i.root.add(m);}
+    const m=i.blob=new T.Mesh(World.bg,World.bm);m.raycast=()=>{};i.root.add(m);}
   free(o){o.traverse(n=>{if(n.isInstancedMesh)n.dispose();if(!n.geometry?.userData.keep)n.geometry?.dispose();for(const m of [].concat(n.material||[])){if(!m.map?.userData.keep)m.map?.dispose();m.dispose();}});}
   async make(d){
-    const b=await makeBody(d.k),root=new T.Group(),fx=new T.Group();fx.add(b.body);root.add(fx);
-    const i={...b,d,root,fx,t0:Math.random()*.01,ph:(d.id*1.7)%6,speed:1.5};root.userData.i=i;
+    const b=await makeBody(d.k),root=new T.Group(),fx=new T.Group(),lay=new T.Group();lay.add(b.body);fx.add(lay);root.add(fx);
+    const i={...b,d,root,fx,lay,lk:0,z:b.item.z,t0:Math.random()*.01,ph:(d.id*1.7)%6,speed:1.5};root.userData.i=i;
     if(b.clips.length){i.mx=new T.AnimationMixer(b.model);i.fixed=false;}
     this.apply(i);return i;
   }
@@ -62,8 +62,10 @@ export class World{
     const wet=act==='spray';if(wet){act=i.clips.some(c=>c.name==='spray')?'spray':d.fx==='round'||d.fx==='go'?'drive':'idle';if(!i.jet)i.fx.add(i.jet=jet(d.k));}
     // 불 뿜기: 입 벌리는 동작에 맞춰 불길을 그린다. 움직이는 마법이면 날면서 뿜는다
     const hot=act==='fire';if(hot){if(d.fx==='round'||d.fx==='go')act='flyfire';if(!i.jet)i.fx.add(i.jet=breath());}if(i.jet)i.jet.visible=wet||hot;
+    // 눕기: 처음 불러온 물건은 바로 누워 있고, 골랐을 때는 스르르 눕는다
+    if(act==='lie'&&i.mx){if(!i.lie){i.lie=lie(i);i.clips=[...i.clips,i.lie.clip];}i.z=i.lie.z;if(i.act===undefined)i.lk=1;}else i.z=i.item.z;
     if(i.mx&&i.act!==act){i.act=act;this.playClip(i,act==='still'?(i.item.a.includes('walk')?'walk':i.item.a[0]):act);i.fixed=act==='still';if(i.fixed)i.mx.setTime(.35);}
-    i.speed=SPEED[act]||1.5;
+    i.speed=SPEED[act]||1.5;if(this.sel===i)this.fit(i);
     if(i.fxn!==d.fx){if(i.fxn!==undefined)i.t0=this.t;else i.t0=0;i.fxn=d.fx||null;}
     if(d.fx==='sparkle'&&!i.sp)this.sparkle(i);if(i.sp)i.sp.visible=d.fx==='sparkle';
     if(i.txt!==d.txt&&i.model.userData.setText){i.txt=d.txt;i.model.userData.setText(d.txt||'');}
@@ -77,7 +79,7 @@ export class World{
     a.play();if(old&&old!==a){old.fadeOut(.2);a.fadeIn(.2);}i.cur=a;
     if(once){clearTimeout(i.back);i.back=setTimeout(()=>{if(this.items.has(i.d.id)&&i.act!=='still')this.playClip(i,i.act);},Math.min(c.duration,2.5)*1000);}
   }
-  sparkle(i){const z=i.item.z,n=16,p=[];for(let k=0;k<n;k++)p.push((Math.sin(k*9.1)*.6)*z[0],z[1]*(k/n)*1.15,(Math.cos(k*5.3)*.6)*z[2]);
+  sparkle(i){const z=i.z,n=16,p=[];for(let k=0;k<n;k++)p.push((Math.sin(k*9.1)*.6)*z[0],z[1]*(k/n)*1.15,(Math.cos(k*5.3)*.6)*z[2]);
     const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.fillStyle='#fff';g.beginPath();for(let k=0;k<8;k++){const r=k%2?7:31,a=k*Math.PI/4;g.lineTo(32+Math.sin(a)*r,32+Math.cos(a)*r);}g.fill();
     const b=new T.BufferGeometry();b.setAttribute('position',new T.Float32BufferAttribute(p,3));b.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(n*3),3));
     i.sp=new T.Points(b,new T.PointsMaterial({map:new T.CanvasTexture(c),size:.5,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));i.sp.raycast=()=>{};i.fx.add(i.sp);}
@@ -89,20 +91,21 @@ export class World{
     g.fillStyle='#17324d';g.textAlign='center';g.textBaseline='middle';L.forEach((x,k)=>g.fillText(x,w/2,h/2+(k-(L.length-1)/2)*72));
     const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;const s=new T.Sprite(new T.SpriteMaterial({map:t,transparent:true,toneMapped:false,fog:false,depthWrite:false}));s.center.set(.5,0);s.scale.set(w/150,(h+38)/150,1);s.renderOrder=20;s.raycast=()=>{};return s;}
   // ---------- 고르기 ----------
-  select(i){this.sel=i;this.ring.visible=!!i;if(i){const z=i.item.z;this.rr=Math.max(.55,Math.hypot(z[0],z[2])/2+.12);}this.ev.select?.(i);}
+  select(i){this.sel=i;this.ring.visible=!!i;if(i)this.fit(i);this.ev.select?.(i);}
+  fit(i){const z=i.z;this.rr=Math.max(.55,Math.hypot(z[0],z[2])/2+.12);}
   at(x,y){const r=this.cv.getBoundingClientRect();this.ray.setFromCamera({x:(x-r.left)/r.width*2-1,y:-(y-r.top)/r.height*2+1},this.C);return this.ray;}
   owner(o){while(o){if(o.userData.i)return o.userData.i;o=o.parent;}return null;}
   // 불꽃·연기·물은 누를 겉면이 없어서, 보이는 덩어리만 한 상자로 고른다. 앞을 가린 물건이 있으면 그 물건이 먼저다
-  pickFx(ray,front,wall){let best=null,bd=1e9;const b=new T.Box3(),v=V(),q=V();for(const i of this.items.values()){if(i.item.c!=='fx')continue;const z=i.item.z,s=i.d.s||1,w=Math.max(.6,z[0]*.46*s),H=z[1]*s;i.fx.getWorldPosition(v);
+  pickFx(ray,front,wall){let best=null,bd=1e9;const b=new T.Box3(),v=V(),q=V();for(const i of this.items.values()){if(i.item.c!=='fx')continue;const z=i.z,s=i.d.s||1,w=Math.max(.6,z[0]*.46*s),H=z[1]*s;i.fx.getWorldPosition(v);
       b.min.set(v.x-w,v.y-.1,v.z-w);b.max.set(v.x+w,v.y+Math.max(.9,H),v.z+w);if(!ray.intersectsBox(b))continue;v.y+=H*.4;const d=ray.closestPointToPoint(v,q).distanceTo(ray.origin);if(d<front+.3&&d<wall+w+2&&d<bd){bd=d;best=i;}}return best;}
   // 마우스 아래에 잡을 수 있는 물건이 있는지 가볍게 본다(손 모양을 보여 주려고)
-  over(x,y){const r=this.at(x,y).ray,b=new T.Box3(),v=V();for(const i of this.items.values()){const z=i.item.z,s=i.d.s||1,w=Math.max(.35,Math.min(z[0],z[2])/2*s,i.item.c==='fx'?z[0]*.46*s:0);i.fx.getWorldPosition(v);b.min.set(v.x-w,v.y,v.z-w);b.max.set(v.x+w,v.y+Math.max(.7,z[1]*s),v.z+w);if(r.intersectsBox(b))return true;}return false;}
+  over(x,y){const r=this.at(x,y).ray,b=new T.Box3(),v=V();for(const i of this.items.values()){const z=i.z,s=i.d.s||1,w=Math.max(.35,Math.min(z[0],z[2])/2*s,i.item.c==='fx'?z[0]*.46*s:0);i.fx.getWorldPosition(v);b.min.set(v.x-w,v.y,v.z-w);b.max.set(v.x+w,v.y+Math.max(.7,z[1]*s),v.z+w);if(r.intersectsBox(b))return true;}return false;}
   pick(x,y){
     const r=this.at(x,y),h=r.intersectObjects(this.g.children,true).find(q=>q.object.visible&&!q.object.userData.glass),wall=r.intersectObjects(this.P.solid,false)[0]?.distance??1e9;
     const e=this.pickFx(r.ray,h?h.distance:1e9,wall);if(e)return e;
     if(h&&h.distance<wall+.3)return this.owner(h.object);
     let best=null,bv=9;const b=new T.Box3(),v=V();
-    for(const i of this.items.values()){const z=i.item.z,s=i.d.s||1;i.fx.getWorldPosition(v);const hw=Math.max(.35,Math.min(z[0],z[2])/2*s),hh=Math.max(.35,z[1]/2*s);b.min.set(v.x-hw,v.y,v.z-hw);b.max.set(v.x+hw,v.y+hh*2,v.z+hw);const vol=hw*hw*hh*8;if(vol<bv&&r.ray.intersectsBox(b)&&v.distanceTo(this.C.position)<wall+1){bv=vol;best=i;}}
+    for(const i of this.items.values()){const z=i.z,s=i.d.s||1;i.fx.getWorldPosition(v);const hw=Math.max(.35,Math.min(z[0],z[2])/2*s),hh=Math.max(.35,z[1]/2*s);b.min.set(v.x-hw,v.y,v.z-hw);b.max.set(v.x+hw,v.y+hh*2,v.z+hw);const vol=hw*hw*hh*8;if(vol<bv&&r.ray.intersectsBox(b)&&v.distanceTo(this.C.position)<wall+1){bv=vol;best=i;}}
     if(best)return best;const g=r.intersectObjects(this.g.children,true)[0];return g&&g.distance<wall?this.owner(g.object):null;
   }
   kids(i,set=new Set()){for(const k of this.items.values())if(k.d.on===i.d.id&&!set.has(k)){set.add(k);this.kids(k,set);}return set;}
@@ -110,14 +113,14 @@ export class World{
   spot(i,x,yy){
     const r=this.at(x,yy),mine=this.kids(i);mine.add(i);
     // 전시대·유리 상자·탁자는 가까이 가져가면 자석처럼 위에 붙는다
-    if(!i.item.wall&&Math.max(i.item.z[0],i.item.z[2])*(i.d.s||1)<3.5){let b=null,bd=46;for(const k of this.items.values()){const top=STAND[k.d.k];if(!top||mine.has(k)||(k.d.fx&&k.d.fx!=='none'&&k.d.fx!=='sparkle'))continue;
+    if(!i.item.wall&&Math.max(i.z[0],i.z[2])*(i.d.s||1)<3.5){let b=null,bd=46;for(const k of this.items.values()){const top=STAND[k.d.k];if(!top||mine.has(k)||(k.d.fx&&k.d.fx!=='none'&&k.d.fx!=='sparkle'))continue;
       const s=k.d.s||1,y=k.d.p[1]+(k.d.e||0)+top*s,q=this.toScreen(V(k.d.p[0],y,k.d.p[2])),q2=this.toScreen(V(k.d.p[0],y-top*s*.6,k.d.p[2]));if(!q.ok)continue;const d=Math.min(Math.hypot(q.x-x,q.y-yy),Math.hypot(q2.x-x,q2.y-yy));if(d<bd){bd=d;b={p:[k.d.p[0],y,k.d.p[2]],on:k.d.id};}}if(b)return b;}
     const list=[...this.P.solid];for(const k of this.items.values())if(!mine.has(k)&&!k.mx&&(!k.d.fx||k.d.fx==='none'||k.d.fx==='sparkle'))list.push(k.root);
     const n=V();
     for(const h of r.intersectObjects(list,true)){
       if(h.object.userData.glass||!h.face||h.object.isPoints)continue;n.copy(h.face.normal).transformDirection(h.object.matrixWorld);if(n.dot(r.ray.direction)>0)n.negate();
       const o=this.owner(h.object);
-      if(i.item.wall&&Math.abs(n.y)<.4){const p=h.point.clone().addScaledVector(n,.04);return{p:[p.x,0,p.z],r:Math.atan2(n.x,n.z),e:Math.max(.7,p.y-i.item.z[1]*(i.d.s||1)/2),on:o?.d.id};}
+      if(i.item.wall&&Math.abs(n.y)<.4){const p=h.point.clone().addScaledVector(n,.04);return{p:[p.x,0,p.z],r:Math.atan2(n.x,n.z),e:Math.max(.7,p.y-i.z[1]*(i.d.s||1)/2),on:o?.d.id};}
       if(n.y>.55){const p=this.P.clamp(h.point.clone());return{p:[p.x,o?p.y:Math.max(0,p.y),p.z],on:o?.d.id};}
       break;
     }
@@ -127,7 +130,7 @@ export class World{
   rect(z,s,p,e){let a=1e9,b=1e9,c=-1e9,d=-1e9;const h=Math.max(z[0],z[2])/2*s,v=V();for(const x of[-h,h])for(const y of[0,z[1]*s])for(const q of[-h,h]){const o=this.toScreen(v.set(p[0]+x,p[1]+e+y,p[2]+q));if(!o.ok)return null;a=Math.min(a,o.x);b=Math.min(b,o.y);c=Math.max(c,o.x);d=Math.max(d,o.y);}return[a,b,c,d];}
   // 잘 보이고, 다른 물건을 가리지 않는 빈자리
   free1(i){
-    const R=this.cv.parentElement.getBoundingClientRect(),z=i.item.z,s=i.d.s||1,half=Math.max(z[0],z[2])/2*s,t=this.O.target,yaw=Math.atan2(this.C.position.x-t.x,this.C.position.z-t.z),own=[...this.items.values()].filter(o=>o!==i&&o.d.k!=='carpet').map(o=>({o,r:this.rect(o.item.z,o.d.s||1,o.d.p,o.d.e||0),h:Math.max(o.item.z[0],o.item.z[2])/2*(o.d.s||1)}));
+    const R=this.cv.parentElement.getBoundingClientRect(),z=i.z,s=i.d.s||1,half=Math.max(z[0],z[2])/2*s,t=this.O.target,yaw=Math.atan2(this.C.position.x-t.x,this.C.position.z-t.z),own=[...this.items.values()].filter(o=>o!==i&&o.d.k!=='carpet').map(o=>({o,r:this.rect(o.z,o.d.s||1,o.d.p,o.d.e||0),h:Math.max(o.z[0],o.z[2])/2*(o.d.s||1)}));
     let best=null,bs=1e9;for(let a=-9;a<=9;a++)for(let b=-8;b<=6;b++){const x=a*1.25,q=b*1.25,p=this.P.clamp(V(t.x+x*Math.cos(yaw)+q*Math.sin(yaw),0,t.z-x*Math.sin(yaw)+q*Math.cos(yaw)),half+.3),r=this.rect(z,s,[p.x,0,p.z],i.d.e||0);if(!r)continue;
       const A=(r[2]-r[0])*(r[3]-r[1]);let c=Math.hypot(p.x-t.x,p.z-t.z)*.35;
       const L=R.left+150,T0=R.top+92,Q=R.right-310,B=R.bottom-8,vis=Math.max(0,Math.min(r[2],Q)-Math.max(r[0],L))*Math.max(0,Math.min(r[3],B)-Math.max(r[1],T0));c+=(1-vis/A)*14;if(r[3]-r[1]>R.height*.62)c+=6;
@@ -143,7 +146,7 @@ export class World{
     c.addEventListener('pointerdown',e=>{
       if(this.mode!=='edit'){if(this.mode==='walk'){down={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY};c.setPointerCapture(e.pointerId);}else down={x:e.clientX,y:e.clientY,fly:1};return;}
       if(e.button)return;const i=this.pick(e.clientX,e.clientY);down={x:e.clientX,y:e.clientY,i};
-      if(i){this.O.enabled=false;c.setPointerCapture(e.pointerId);const s=this.toScreen(V(i.d.p[0],i.d.p[1]+(i.d.wallOn?(i.d.e+i.item.z[1]*(i.d.s||1)/2):0),i.d.p[2]));down.ox=s.x-e.clientX;down.oy=s.y-e.clientY;if(this.sel!==i)this.select(i);}
+      if(i){this.O.enabled=false;c.setPointerCapture(e.pointerId);const s=this.toScreen(V(i.d.p[0],i.d.p[1]+(i.d.wallOn?(i.d.e+i.z[1]*(i.d.s||1)/2):0),i.d.p[2]));down.ox=s.x-e.clientX;down.oy=s.y-e.clientY;if(this.sel!==i)this.select(i);}
     },true);
     c.addEventListener('pointermove',e=>{if(!down){if(this.mode==='edit'&&e.pointerType==='mouse')c.style.cursor=this.over(e.clientX,e.clientY)?'grab':'';return;}const far=Math.hypot(e.clientX-down.x,e.clientY-down.y)>5;
       if(this.mode==='walk'){this.yaw-=(e.clientX-down.lx)*.0045;this.pit=cl(this.pit-(e.clientY-down.ly)*.0035,-1,1);down.lx=e.clientX;down.ly=e.clientY;if(far)down.m=1;return;}
@@ -157,9 +160,9 @@ export class World{
   }
   land(i){i.pop=1;}
   // 플레이 중에 누르면 반응한다
-  poke(i){i.hop=1;if(i.mx&&!i.fixed){const a=['wave','roar','dance','jump','swimfast'].find(a=>i.item.a.includes(a)&&a!==i.act);if(a)this.playClip(i,a,true);}}
+  poke(i){i.hop=1;if(i.mx&&!i.fixed&&i.act!=='lie'){const a=['wave','roar','dance','jump','swimfast'].find(a=>i.item.a.includes(a)&&a!==i.act);if(a)this.playClip(i,a,true);}}
   toScreen(v){const r=this.cv.getBoundingClientRect(),p=v.clone().project(this.C);return{x:r.left+(p.x+1)/2*r.width,y:r.top+(1-p.y)/2*r.height,ok:p.z<1};}
-  anchor(i){const v=V();i.root.getWorldPosition(v);v.y+=i.item.z[1]*(i.d.s||1)+(i.bub?i.bub.scale.y+.2:0);return this.toScreen(v);}
+  anchor(i){const v=V();i.root.getWorldPosition(v);v.y+=i.z[1]*(i.d.s||1)+(i.bub?i.bub.scale.y+.2:0);return this.toScreen(v);}
   // ---------- 플레이 ----------
   play(on){
     this.keys={};
@@ -171,9 +174,9 @@ export class World{
     const c=V();let n=0;for(const i of this.items.values()){c.add(V(i.d.p[0],0,i.d.p[2]));n++;}if(n)c.divideScalar(n);
     const d=V(this.C.position.x-c.x,0,this.C.position.z-c.z);if(d.lengthSq()<.01)d.set(0,0,1);d.normalize();// 놓은 물건이 한눈에 다 들어올 만큼 물러선다(벽 있는 박물관은 방 안까지만)
     const tv=Math.tan(this.C.fov*Math.PI/360),th=tv*this.C.aspect;let top=1.6;
-    const B=[...this.items.values()].filter(i=>!i.d.wallOn).map(i=>{const s=i.d.s||1,x=i.d.p[0]-c.x,z=i.d.p[2]-c.z,y=(i.d.e||0)+i.d.p[1]+i.item.z[1]*s;top=Math.max(top,y);return{a:x*d.x+z*d.z,b:Math.abs(x*d.z-z*d.x),y,r:Math.max(i.item.z[0],i.item.z[2])/2*s+(i.d.fx==='round'||i.d.fx==='go'?2:0)};});
+    const B=[...this.items.values()].filter(i=>!i.d.wallOn).map(i=>{const s=i.d.s||1,x=i.d.p[0]-c.x,z=i.d.p[2]-c.z,y=(i.d.e||0)+i.d.p[1]+i.z[1]*s;top=Math.max(top,y);return{a:x*d.x+z*d.z,b:Math.abs(x*d.z-z*d.x),y,r:Math.max(i.z[0],i.z[2])/2*s+(i.d.fx==='round'||i.d.fx==='go'?2:0)};});
     const lim=this.P.rect?9.5:24;let far=this.P.rect?8.5:10;if(!this.P.rect)for(const o of B)far=Math.max(far,Math.min(20,Math.hypot(o.a,o.b)+7));const sees=L=>{const cy=(Math.min(top,9)-1.6)*.25/L,k=1/Math.hypot(1,cy);return B.every(o=>{const z=L-o.a-o.r*.6;if(z<4)return false;const zc=(z+(o.y-1.6)*cy)*k;return o.b+o.r<zc*th*.9&&((o.y-1.6)-z*cy)*k<zc*tv*.74;});};while(far<lim&&!sees(far))far+=.5;
-    const hit=p=>{for(const i of this.items.values()){const s=i.d.s||1,R=Math.max(i.item.z[0],i.item.z[2])/2*s;if(i.d.k!=='carpet'&&!i.d.wallOn&&(i.d.e||0)+i.d.p[1]<2.4&&Math.hypot(i.d.p[0]-p.x,i.d.p[2]-p.z)<R+(this.P.rect?3.4:5))return true;}return false;};
+    const hit=p=>{for(const i of this.items.values()){const s=i.d.s||1,R=Math.max(i.z[0],i.z[2])/2*s;if(i.d.k!=='carpet'&&!i.d.wallOn&&(i.d.e||0)+i.d.p[1]<2.4&&Math.hypot(i.d.p[0]-p.x,i.d.p[2]-p.z)<R+(this.P.rect?3.4:5))return true;}return false;};
     let p=this.P.clamp(c.clone().addScaledVector(d,far));for(let k=1;k<40&&hit(p);k++){const a=(k%2?1:-1)*Math.ceil(k/2)*.16,q=Math.min(26,far+k*.35);p=this.P.clamp(c.clone().add(V(d.x*Math.cos(a)+d.z*Math.sin(a),0,d.z*Math.cos(a)-d.x*Math.sin(a)).multiplyScalar(q)));}if(this.P.walls?.length){p.z=Math.max(p.z,4.5);if(this.data.room==='two')p.x+=p.x<0?-3.5:3.5;}p.y=1.6;this.yaw=Math.atan2(p.x-c.x,p.z-c.z);this.pit=Math.max(.02,Math.atan((Math.min(top,9)-1.6)*.25/far));this.walkPos=p;
     this.mode='walk';this.O.enabled=false;
     const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;this.fly=calm?null:{t:0,a:c.clone().add(V(d.x*far*1.25+d.z*7,this.P.rect?5.6:12,d.z*far*1.25-d.x*7)),c:c.clone().add(V(0,1.4,0)),b:p.clone()};if(this.fly&&this.P.rect)this.P.clamp(this.fly.a);
@@ -191,15 +194,16 @@ export class World{
     // 화면 밖 물건은 쉬게 하고, 느린 컴퓨터에서는 동작을 번갈아 계산한다
     this.fc++;const half=this.q>2,low=this.q>1;this.C.updateMatrixWorld();this.fru.setFromProjectionMatrix(this.mt.multiplyMatrices(this.C.projectionMatrix,this.C.matrixWorldInverse));if(this.q===1&&this.fc%2===0)this.R.shadowMap.needsUpdate=true;
     for(const i of this.items.values()){
-      const zz=i.item.z,ss=i.d.s||1;this.sph.center.copy(i.root.position);this.sph.center.y+=zz[1]*ss/2;this.sph.radius=Math.hypot(...zz)*ss*.75+(i.d.fx==='round'?zz[2]*1.5*ss+4:i.d.fx==='go'?6*ss:1.5)+(low?0:4)+(i.jet?.visible?8*ss:0);
-      const vis=i.root.visible=this.fru.intersectsSphere(this.sph);if(low&&vis){if(!i.blob)this.blob(i);i.blob.visible=!i.d.wallOn&&!i.item.wall&&!i.model.userData.tick;i.blob.position.set(i.fx.position.x,(-(i.d.e||0)+.03)/ss,i.fx.position.z);}else if(i.blob)i.blob.visible=false;
+      const zz=i.z,ss=i.d.s||1;this.sph.center.copy(i.root.position);this.sph.center.y+=zz[1]*ss/2;this.sph.radius=Math.hypot(...zz)*ss*.75+(i.d.fx==='round'?zz[2]*1.5*ss+4:i.d.fx==='go'?6*ss:1.5)+(low?0:4)+(i.jet?.visible?8*ss:0);
+      const vis=i.root.visible=this.fru.intersectsSphere(this.sph);if(low&&vis){if(!i.blob)this.blob(i);i.blob.scale.set(i.z[0]*1.25+.2,1,i.z[2]*1.25+.2);i.blob.visible=!i.d.wallOn&&!i.item.wall&&!i.model.userData.tick;i.blob.position.set(i.fx.position.x,(-(i.d.e||0)+.03)/ss,i.fx.position.z);}else if(i.blob)i.blob.visible=false;
       if(i.mx&&!i.fixed){i.acc=(i.acc||0)+dt;if(vis&&(!half||(this.fc+i.d.id)%2===0)){i.mx.update(i.acc);i.acc=0;}}
       if(vis){i.model.userData.tick?.(t+i.ph,this.P,half);if(i.jet?.visible)i.jet.userData.tick(t+i.ph,this.P,half,i);}
       const f=i.d.fx||'none';applyFx(f,i.fx,f==='round'||f==='go'||f==='spin'?t-i.t0:t+i.ph,i);
+      if(i.lie){const to=i.act==='lie'?1:0;if(i.lk!==to||i.lkd!==to){i.lk=to?Math.min(1,i.lk+dt*2):Math.max(0,i.lk-dt*2);i.lkd=i.lk;const e=T.MathUtils.smoothstep(i.lk,0,1);i.lay.quaternion.identity().slerp(i.lie.q,e);i.lay.position.copy(i.lie.p).multiplyScalar(e);}}
       if(i.pop>0){i.pop=Math.max(0,i.pop-dt*3.2);const q=Math.sin((1-i.pop)*Math.PI*3)*i.pop*.16;i.fx.scale.y*=1-q;i.fx.scale.x*=1+q*.6;i.fx.scale.z*=1+q*.6;}
       if(i.hop>0){i.hop=Math.max(0,i.hop-dt*2);i.fx.position.y+=Math.abs(Math.sin(i.hop*Math.PI*2))*i.hop*.5;}
       if(i.sp?.visible){const c=i.sp.geometry.attributes.color;for(let k=0;k<c.count;k++){const b=Math.max(0,Math.sin(t*4+k*2.4))**3;c.setXYZ(k,b,b*.85,b*.35);}c.needsUpdate=true;}
-      if(i.bub){i.fx.getWorldPosition(i.bub.position);i.bub.position.y+=i.item.z[1]*(i.d.s||1)+.15;const q=cl(i.bub.position.distanceTo(this.C.position)/11,.55,2.2),m=i.bub.material.map.image;i.bub.scale.set(m.width/150*q,m.height/150*q,1);}
+      if(i.bub){i.fx.getWorldPosition(i.bub.position);i.bub.position.y+=i.z[1]*(i.d.s||1)+.15;const q=cl(i.bub.position.distanceTo(this.C.position)/11,.55,2.2),m=i.bub.material.map.image;i.bub.scale.set(m.width/150*q,m.height/150*q,1);}
     }
     if(this.sel){const d=this.sel.d,s=this.rr*(d.s||1);this.ring.position.set(d.p[0],d.p[1]+.05,d.p[2]);this.ring.scale.setScalar(s);}
     if(this.mode==='walk')this.walk(dt);else{this.O.update();if(this.mode==='edit'){const g=this.O.target;g.y=cl(g.y,0,6);this.P.clamp(g,0);}if(this.C.position.y<.3)this.C.position.y=.3;}

@@ -92,7 +92,7 @@ async function place(k){if(busy||full())return;const s=sc();let i;try{i=await W.
   W.put(i);const c=W.C.position;i.d.r=i.item.c==='museum'||i.item.c==='people'?Math.atan2(c.x-best[0],c.z-best[2]):0;W.moveTo(i,{p:best});done(i);}
 // ---------- 고른 물건 ----------
 const COL=['#e5483a','#ff9130','#ffd034','#62b845','#38b6c9','#3d74dc','#9a5fd0','#ff8fb4','#8a5a36','#ffffff','#8d99a5','#30363d'];
-const ACTS=['idle','walk','run','drive','drivefast','spray','swim','swimfast','fly','flyfast','fire','jump','roar','eat','dance','wave','bow','clap','cheer','yes','no','sit','peck','sniff','roll','hide','kick','punch','pick','thumbs','ouch','fall'];
+const ACTS=['idle','walk','run','drive','drivefast','spray','swim','swimfast','fly','flyfast','fire','jump','roar','eat','dance','wave','bow','clap','cheer','yes','no','sit','lie','peck','sniff','roll','hide','kick','punch','pick','thumbs','ouch','fall'];
 function panel(){
   const i=W.sel,p=$('#panel');p.hidden=!i;if(!i)return;const d=i.d,k=i.item.kind,T=[],A=ACTS.filter(a=>i.item.a.includes(a));
   const chips=(o,cur,f)=>{const g=el('<div class="chips"></div>');for(const[v,n]of o){const c=el(`<button class="${cur===v?'on':''}">${n}</button>`);c.onclick=()=>f(v);g.append(c);}return g;};
