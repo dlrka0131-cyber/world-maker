@@ -1,0 +1,8 @@
+3D 모델: Quaternius (https://quaternius.com) — CC0 1.0 (자유 이용), Poly Pizza(https://poly.pizza)에서 받음
+  모델마다의 주소 번호는 tools/items.json 의 src 에 있음 (https://poly.pizza/m/번호)
+박물관 물건(액자·설명판·간판·유리 상자·안내줄·카펫·조명·전시 벽·기둥): 직접 만듦 (js/props.js)
+three.js r188 — MIT (vendor/LICENSE)
+tools/items.json 에 src 가 tripo 인 모델(왕실 가족·공룡·동물·바다·겨울·자연 일부, 소방차·구급차·난파선·우주선·강아지·잠수함·산호·보물 상자·어린이 둘·우주인·로봇·산타 썰매·선물 상자·크리스마스트리·소방관·경찰관·기사·잠수부·소방 헬리콥터·용): 직접 만듦 (제미나이 그림 → Tripo3D 유료 구독 → 동작 직접 넣음)
+배경(bg/, js/bgkit.js, js/bgroom.js, js/places.js): 직접 만듦 — 땅·구름·성운·행성·바닥 무늬는 코드로 그림 (tools/bg/), 나무·야자수·소나무·바위(bg/nature.glb)는 위 Tripo3D 모델의 면을 줄인 것
+불꽃·연기·물 효과(js/effects.js): 직접 만듦 — 그림 파일 없이 코드로 그림
+작은 글씨 글꼴: 그리운 코코초이툰 (눈누에서 안내하는 무료 글꼴, 인터넷 주소로 불러 씀, 파일은 고치지 않음)

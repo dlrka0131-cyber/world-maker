@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D 세상 만들기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="preload" as="image" href="home/doors.webp">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="https://cdn.jsdelivr.net/gh/projectnoonnu/2601-1@1.0/Griun_Cocochoitoon-Rg.woff2">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body data-view="home">
+<main id="edit">
+  <div id="stage"><canvas id="cv" aria-label="3D 무대"></canvas>
+    <div id="load" hidden><b>세상을 불러오고 있어요</b></div>
+  </div>
+  <header id="bar">
+    <button class="ico" id="goHome" title="처음으로"></button>
+    <button id="name" title="이름 바꾸기"></button>
+    <span class="sp"></span>
+    <button class="ico" id="help" title="어떻게 해요?"></button><button class="ico" id="undo" title="되돌리기 (Ctrl+Z)"></button><button class="ico" id="redo" title="다시 하기 (Ctrl+Y)"></button>
+    <button id="play"></button>
+  </header>
+  <nav id="scenes" aria-label="장면"></nav>
+  <div id="grips" hidden></div>
+  <aside id="panel" hidden></aside>
+  <section id="shelf"><button id="hnd"></button><div id="tabs" role="tablist"></div><button class="arr" id="sl" aria-label="왼쪽으로"></button><div id="row"></div><button class="arr" id="sr" aria-label="오른쪽으로"></button></section>
+  <div id="pui"></div>
+  <div id="coach" hidden></div>
+</main>
+<section id="home"></section>
+<div id="flash"></div><div id="toast" role="status"></div><div id="modal" hidden></div><img id="ghost" hidden alt="">
+<input type="file" id="fp" accept="image/png,image/jpeg,image/webp" hidden>
+<script type="module" src="js/app.js"></script>
+</body></html>

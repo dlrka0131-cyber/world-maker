@@ -1,0 +1,3 @@
+tools/baked.json
+__pycache__/
+*.tmp
