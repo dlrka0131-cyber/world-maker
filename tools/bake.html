@@ -1,25 +1,12 @@
-<!DOCTYPE html><meta charset="utf-8"><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css"><body style="background:#cfe3ee">
-<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
-<script type="module">
-// 모델의 크기·바닥 위치를 재고 미리보기 그림을 만든다 (tools/bake.py 가 부름)
-import * as T from 'three';import {tint,soften} from '../js/tint.js';import {PROPS,makeProp} from '../js/props.js';import {GLTFLoader} from '../vendor/loaders/GLTFLoader.js';
-const L=new GLTFLoader(),R=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true});R.setSize(240,240);document.body.append(R.domElement);
-window.bake=async({k,h,r:rot=0,rx=0,w:maxw=12,p})=>{
- await new FontFace('Coco','url(https://cdn.jsdelivr.net/gh/projectnoonnu/2601-1@1.0/Griun_Cocochoitoon-Rg.woff2)').load().then(f=>document.fonts.add(f));await document.fonts.load('800 40px Pretendard','가');
- const prop=PROPS.includes(k),g=prop?{scene:makeProp(k),animations:[]}:await L.loadAsync('../models/'+k+'.glb'),o=new T.Group();o.add(g.scene);if(!prop)soften(o);if(p)tint(o,p);g.scene.rotation.x+=rx;
- const idle=g.animations.find(a=>a.name==='idle')||g.animations.find(a=>a.name==='swim');
- if(idle){const m=new T.AnimationMixer(g.scene);m.clipAction(idle).play();m.update(0.01);}
- const w=new T.Group();o.rotation.y+=rot;w.add(o);w.updateMatrixWorld(true);
- o.traverse(n=>{if(n.isSkinnedMesh)n.skeleton.update();});
- const ub=g.scene.userData;ub.tick?.(1.35);const b=ub.box?new T.Box3(new T.Vector3(-ub.box[0]/2,0,-ub.box[2]/2),new T.Vector3(ub.box[0]/2,ub.box[1],ub.box[2]/2)):new T.Box3().setFromObject(o,true),z=b.getSize(new T.Vector3()),c=b.getCenter(new T.Vector3());
- let s=prop?1:h/z.y;if(Math.max(z.x,z.z)*s>maxw)s=maxw/Math.max(z.x,z.z);
- const S=new T.Scene();w.scale.setScalar(s);w.position.set(-c.x*s,-b.min.y*s,-c.z*s);S.add(w);
- S.add(new T.HemisphereLight(0xffffff,0xb9c7c4,2.2));const d=new T.DirectionalLight(0xfff3dd,2.6);d.position.set(3,6,5);S.add(d);
- const r=z.length()*s/2,C=new T.PerspectiveCamera(24,1,.01,200),v=new T.Vector3(.62,.42,1).normalize();
- C.position.copy(v).multiplyScalar(r/Math.sin(12*Math.PI/180)*.93).add(new T.Vector3(0,z.y*s/2,0));C.lookAt(0,z.y*s/2,0);R.render(S,C);
- // 빈 테두리를 잘라 물건이 그림에 꽉 차게 다시 찍는다
- const q=document.createElement('canvas');q.width=q.height=240;const G=q.getContext('2d',{willReadFrequently:true});G.drawImage(R.domElement,0,0);const D=G.getImageData(0,0,240,240).data;let x0=240,y0=240,x1=0,y1=0;for(let y=0;y<240;y++)for(let x=0;x<240;x++)if(D[(y*240+x)*4+3]>24){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
- const e=Math.max(x1-x0,y1-y0)*1.06+2;C.setViewOffset(240,240,(x0+x1+1-e)/2,(y0+y1+1-e)/2,e,e);R.render(S,C);
- return {s:+s.toFixed(5),o:[-c.x*s,-b.min.y*s,-c.z*s].map(x=>+x.toFixed(3)),z:[z.x*s,z.y*s,z.z*s].map(x=>+x.toFixed(2)),png:R.domElement.toDataURL('image/webp',.9)};
-};window.ready=1;
-</script>
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>새 주소로 이동</title>
+
+<link rel="canonical" href="https://lalaclass.github.io/world-maker/tools/bake.html">
+<script>location.replace('https://lalaclass.github.io/world-maker/tools/bake.html' + location.search + location.hash);</script>
+<noscript><meta http-equiv="refresh" content="0; url=https://lalaclass.github.io/world-maker/tools/bake.html"></noscript>
+</head>
+<body><p><a href="https://lalaclass.github.io/world-maker/tools/bake.html">주소가 바뀌었어요. 새 주소로 가기</a></p></body>
+</html>
